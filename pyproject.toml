@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snitchd"
+version = "0.1.0"
+description = "Find out who receives what you type into a web form before you press submit."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+keywords = ["privacy", "har", "forms", "tracking", "security"]
+
+[project.scripts]
+snitchd = "snitchd.cli:main"
+
+[tool.setuptools]
+packages = ["snitchd"]
