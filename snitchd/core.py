@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote_plus, urlsplit
 
 HASHES = ("md5", "sha1", "sha256")
@@ -80,15 +81,27 @@ def find_in(text, table):
     return None
 
 
+_ISO = re.compile(
+    r"(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:[.,](\d+))?"
+    r"(?:([Zz])|([+-])(\d{2}):?(\d{2}))?")
+
+
 def _timestamp(entry):
-    s = entry.get("startedDateTime", "")
-    m = re.match(r"(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)(?:\.(\d+))?", s)
+    """Epoch milliseconds of startedDateTime (no zone means UTC), 0.0 if invalid."""
+    m = _ISO.match(entry.get("startedDateTime", "") or "")
     if not m:
         return 0.0
-    y, mo, d, h, mi, se, frac = m.groups()
-    days = int(y) * 372 + int(mo) * 31 + int(d)
+    y, mo, d, h, mi, se, frac, _z, sign, oh, om = m.groups()
+    tz = timezone.utc
+    if sign:
+        delta = timedelta(hours=int(oh), minutes=int(om))
+        tz = timezone(delta if sign == "+" else -delta)
+    try:
+        dt = datetime(int(y), int(mo), int(d), int(h), int(mi), int(se), tzinfo=tz)
+    except ValueError:
+        return 0.0
     ms = int((frac or "0").ljust(3, "0")[:3])
-    return ((days * 24 + int(h)) * 3600 + int(mi) * 60 + int(se)) * 1000.0 + ms
+    return dt.timestamp() * 1000.0 + ms
 
 
 def scan(har, canary, ignore=()):

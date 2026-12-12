@@ -85,3 +85,29 @@ def test_cli_exit_codes(capsys, tmp_path):
 def test_short_canary_rejected():
     with pytest.raises(SystemExit):
         main([HAR, "--canary", "abc"])
+
+
+def _offset(first, second):
+    har = build()
+    har["log"]["entries"] = har["log"]["entries"][:1] + [
+        dict(har["log"]["entries"][3]), ]
+    har["log"]["entries"][0]["startedDateTime"] = first
+    har["log"]["entries"][1]["startedDateTime"] = second
+    return scan(har, CANARY)[0].at_ms
+
+
+@pytest.mark.parametrize("first,second,expected", [
+    ("2026-04-30T10:00:00Z", "2026-05-01T10:00:00Z", 86400000),
+    ("2026-12-31T23:59:59.500Z", "2027-01-01T00:00:00.250Z", 750),
+    ("2028-02-28T12:00:00Z", "2028-03-01T12:00:00Z", 2 * 86400000),
+    ("2026-12-04T10:00:00+02:00", "2026-12-04T09:00:00Z", 3600000),
+    ("2026-12-04T10:00:00-0500", "2026-12-04T10:00:01Z", -17999000),
+    ("2026-12-04T10:00:00", "2026-12-04T10:00:02.5Z", 2500),
+])
+def test_offsets_use_real_calendar_and_timezone(first, second, expected):
+    assert _offset(first, second) == pytest.approx(expected, abs=1)
+
+
+def test_invalid_timestamp_counts_as_zero():
+    assert _offset("2026-13-45T10:00:00Z", "2026-13-45T10:00:00Z") == 0.0
+    assert _offset("", "") == 0.0
