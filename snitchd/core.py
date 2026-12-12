@@ -92,13 +92,13 @@ def _timestamp(entry):
     if not m:
         return 0.0
     y, mo, d, h, mi, se, frac, _z, sign, oh, om = m.groups()
-    tz = timezone.utc
-    if sign:
-        delta = timedelta(hours=int(oh), minutes=int(om))
-        tz = timezone(delta if sign == "+" else -delta)
     try:
+        tz = timezone.utc
+        if sign:
+            delta = timedelta(hours=int(oh), minutes=int(om))
+            tz = timezone(delta if sign == "+" else -delta)
         dt = datetime(int(y), int(mo), int(d), int(h), int(mi), int(se), tzinfo=tz)
-    except ValueError:
+    except (ValueError, OverflowError):
         return 0.0
     ms = int((frac or "0").ljust(3, "0")[:3])
     return dt.timestamp() * 1000.0 + ms

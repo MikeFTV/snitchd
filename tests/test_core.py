@@ -111,3 +111,12 @@ def test_offsets_use_real_calendar_and_timezone(first, second, expected):
 def test_invalid_timestamp_counts_as_zero():
     assert _offset("2026-13-45T10:00:00Z", "2026-13-45T10:00:00Z") == 0.0
     assert _offset("", "") == 0.0
+
+
+@pytest.mark.parametrize("bad", [
+    "2024-04-30T10:00:00+25:00",
+    "2024-04-30T10:00:00+24:00",
+    "0000-01-01T00:00:00Z",
+])
+def test_out_of_range_timestamp_counts_as_zero(bad):
+    assert _offset(bad, bad) == 0.0
