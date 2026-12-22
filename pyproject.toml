@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "snitchd"
-version = "0.1.1"
+version = "0.1.2"
 description = "Find out who receives what you type into a web form before you press submit."
 readme = "README.md"
 requires-python = ">=3.9"

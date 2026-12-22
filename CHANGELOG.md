@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-22
+
+### Fixed
+- A HAR that is valid JSON but not a HAR (`[]`, no `log.entries` list, an
+  entry without `request.url`) now gives `snitchd: cannot read ...` and exit
+  status 2 instead of a traceback.
+- Request offsets start at the first entry with a valid `startedDateTime`;
+  an undated entry gets offset 0 instead of an absurd epoch-sized offset.
+- `--ignore` is case-insensitive.
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed

@@ -120,3 +120,33 @@ def test_invalid_timestamp_counts_as_zero():
 ])
 def test_out_of_range_timestamp_counts_as_zero(bad):
     assert _offset(bad, bad) == 0.0
+
+
+@pytest.mark.parametrize("doc", ["[]", "{}", '{"log": []}', '{"log": {"entries": {}}}',
+                                 '{"log": {"entries": [1]}}', '{"log": {"entries": [{}]}}'])
+def test_wrong_shaped_har_is_cannot_read(doc, capsys, tmp_path):
+    f = tmp_path / "a.har"
+    f.write_text(doc)
+    assert main([str(f), "--canary", CANARY]) == 2
+    assert "snitchd: cannot read" in capsys.readouterr().err
+
+
+def test_offset_starts_at_first_valid_date():
+    har = build()
+    ents = har["log"]["entries"]
+    ents[0]["startedDateTime"] = "garbage"
+    ents[1]["startedDateTime"] = "2026-12-04T10:00:00Z"
+    ents[2]["startedDateTime"] = "2026-12-04T10:00:05Z"
+    hits = scan(har, CANARY)
+    assert hits and all(-1 <= h.at_ms / 1000 <= 3600 for h in hits)
+
+
+def test_undated_entry_gets_zero_offset():
+    har = build()
+    del har["log"]["entries"][0]["startedDateTime"]
+    assert all(h.at_ms < 3600000 for h in scan(har, CANARY))
+
+
+def test_ignore_is_case_insensitive():
+    assert scan(build(), CANARY, ignore=["Metrics.Example "]) == scan(build(), CANARY, ignore=["metrics.example"])
+    assert len(scan(build(), CANARY, ignore=["METRICS.EXAMPLE"])) < len(scan(build(), CANARY))

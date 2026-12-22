@@ -87,10 +87,11 @@ _ISO = re.compile(
 
 
 def _timestamp(entry):
-    """Epoch milliseconds of startedDateTime (no zone means UTC), 0.0 if invalid."""
-    m = _ISO.match(entry.get("startedDateTime", "") or "")
+    """Epoch milliseconds of startedDateTime (no zone means UTC), None if missing or invalid."""
+    text = entry.get("startedDateTime")
+    m = _ISO.match(text) if isinstance(text, str) else None
     if not m:
-        return 0.0
+        return None
     y, mo, d, h, mi, se, frac, _z, sign, oh, om = m.groups()
     try:
         tz = timezone.utc
@@ -99,20 +100,43 @@ def _timestamp(entry):
             tz = timezone(delta if sign == "+" else -delta)
         dt = datetime(int(y), int(mo), int(d), int(h), int(mi), int(se), tzinfo=tz)
     except (ValueError, OverflowError):
-        return 0.0
+        return None
     ms = int((frac or "0").ljust(3, "0")[:3])
     return dt.timestamp() * 1000.0 + ms
 
 
+def entries_of(har):
+    """Return log.entries of a parsed HAR, or raise ValueError if the shape is wrong."""
+    log = har.get("log") if isinstance(har, dict) else None
+    entries = log.get("entries") if isinstance(log, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("not a HAR file (no log.entries list)")
+    for i, e in enumerate(entries):
+        req = e.get("request") if isinstance(e, dict) else None
+        if not isinstance(req, dict) or not isinstance(req.get("url"), str):
+            raise ValueError("log.entries[%d] has no request.url" % i)
+    return entries
+
+
+def _offset(entry, t0):
+    ts = _timestamp(entry)
+    return 0.0 if ts is None or t0 is None else ts - t0
+
+
 def scan(har, canary, ignore=()):
-    """Return the list of Hit found in a parsed HAR document."""
-    entries = har.get("log", {}).get("entries", [])
+    """Return the list of Hit found in a parsed HAR document.
+
+    at_ms is the offset from the first dated request; 0.0 for a request without a valid date.
+    """
+    entries = entries_of(har)
     if not entries:
         return []
+    ignore = [i.strip().strip(".").lower() for i in ignore]
+    ignore = [i for i in ignore if i]
     table = variants(canary)
     first_host = urlsplit(entries[0]["request"]["url"]).hostname or ""
     mine = site_of(first_host)
-    t0 = _timestamp(entries[0])
+    t0 = next((t for t in map(_timestamp, entries) if t is not None), None)
     hits = []
     for e in entries:
         req = e["request"]
@@ -134,11 +158,13 @@ def scan(har, canary, ignore=()):
             how = find_in(text, table)
             if how:
                 hits.append(Hit(host, req.get("method", "GET"), req["url"], where, how,
-                                site_of(host) != mine, _timestamp(e) - t0))
+                                site_of(host) != mine, _offset(e, t0)))
                 break
     return hits
 
 
 def load(path):
     with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+        har = json.load(fh)
+    entries_of(har)
+    return har
